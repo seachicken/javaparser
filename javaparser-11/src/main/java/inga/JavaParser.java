@@ -84,7 +84,8 @@ public class JavaParser implements Parser {
                     tree.getStartPosition(),
                     tree.getEndPosition(root.endPositions),
                     getChildren(tree).stream().map(n -> parse(n, root)).collect(Collectors.toList()),
-                    classDecl.name.toString()
+                    classDecl.name.toString(),
+                    classDecl.implementing.stream().map(Object::toString).collect(Collectors.toList())
             );
         } else if (tree instanceof com.sun.tools.javac.tree.JCTree.JCNewClass) {
             var newClass = (com.sun.tools.javac.tree.JCTree.JCNewClass) tree;
@@ -123,7 +124,7 @@ public class JavaParser implements Parser {
                     tree.getStartPosition(),
                     tree.getEndPosition(root.endPositions),
                     getChildren(tree).stream().map(n -> parse(n, root)).collect(Collectors.toList()),
-                    normarizeMethodName(memberReference.name.toString(), className),
+                    normarizeMethodName(memberReference.name.toString(), memberReference.expr.toString()),
                     getFqName(memberReference)
             );
         } else if (tree instanceof com.sun.tools.javac.tree.JCTree.JCVariableDecl) {
@@ -257,6 +258,9 @@ public class JavaParser implements Parser {
             if (methodDecl.body != null) {
                 results.add(methodDecl.body);
             }
+        } else if (tree instanceof com.sun.tools.javac.tree.JCTree.JCMemberReference) {
+            var reference = (com.sun.tools.javac.tree.JCTree.JCMemberReference) tree;
+            results.add(reference.expr);
         } else if (tree instanceof com.sun.tools.javac.tree.JCTree.JCLambda) {
             var lambda = (com.sun.tools.javac.tree.JCTree.JCLambda) tree;
             results.addAll(lambda.params);
@@ -343,6 +347,12 @@ public class JavaParser implements Parser {
                     + fieldAccess.type.getParameterTypes().stream().map(this::getFqClassName).collect(Collectors.joining("-"));
         } else if (tree instanceof com.sun.tools.javac.tree.JCTree.JCMemberReference) {
             var memberReference = (com.sun.tools.javac.tree.JCTree.JCMemberReference) tree;
+            if (memberReference.sym instanceof com.sun.tools.javac.code.Symbol.MethodSymbol) {
+                com.sun.tools.javac.code.Symbol.MethodSymbol method = (com.sun.tools.javac.code.Symbol.MethodSymbol) memberReference.sym;
+                return method.owner.flatName() + "." + normarizeMethodName(method.name.toString(), method.owner.name.toString())
+                        + (method.type.getParameterTypes().isEmpty() ? "" : "-")
+                        + method.type.getParameterTypes().stream().map(this::getFqClassName).collect(Collectors.joining("-"));
+            }
             if (memberReference.expr.type == null) {
                 return "";
             }
