@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -93,6 +94,31 @@ class JavaParserTest {
             assertThat(annotations.get(1).getChildren())
                     .extracting(JCTree::getType)
                     .containsExactly("ASSIGNMENT");
+        }
+    }
+
+    @Test
+    void includesAnonymousCallbacksAndControlFlowExpressions() {
+        var tree = parser.parse(readFile("java/Callbacks.java"), true, "");
+        var nodes = new ArrayList<JCTree>();
+        collect(tree, nodes);
+        var callbacks = nodes.stream()
+                .filter(node -> node instanceof JCClassDecl && ((JCClassDecl) node).getName().isEmpty())
+                .map(node -> ((JCClassDecl) node).getFqName())
+                .collect(Collectors.toList());
+        assertThat(callbacks).containsExactly("fixtures.java.Callbacks$1", "fixtures.java.Callbacks$2");
+        var references = nodes.stream()
+                .filter(node -> node instanceof JCVariableDecl && node.getType().equals("IDENTIFIER"))
+                .map(node -> ((JCVariableDecl) node).getFqName())
+                .filter("fixtures.java.Callbacks.changed"::equals)
+                .collect(Collectors.toList());
+        assertThat(references).hasSize(8);
+    }
+
+    private void collect(JCTree node, List<JCTree> nodes) {
+        nodes.add(node);
+        for (JCTree child : node.getChildren()) {
+            collect(child, nodes);
         }
     }
 
