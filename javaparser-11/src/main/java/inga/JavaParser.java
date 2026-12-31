@@ -369,7 +369,8 @@ public class JavaParser implements Parser {
             tree.accept(new com.sun.tools.javac.tree.TreeScanner() {
                 @Override
                 public void scan(com.sun.tools.javac.tree.JCTree child) {
-                    if (child != null) {
+                    // Wildcard bound markers are internal javac nodes without a public Tree.Kind.
+                    if (child != null && !(child instanceof com.sun.tools.javac.tree.JCTree.TypeBoundKind)) {
                         results.add(child);
                     }
                 }
